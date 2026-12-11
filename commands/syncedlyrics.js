@@ -142,8 +142,8 @@ module.exports = {
       const header = `🎤 **${result.artistName} — ${result.trackName}**\n`;
       const footer = `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.`;
 
-      // Send initial display
-      const initialMs = queue.node.streamTime || 0;
+      // Send initial display (advance by 5s to compensate connection delay)
+      const initialMs = Math.max(0, (queue.node.streamTime || 0) - 5000);
       await searchingMsg.edit({
         content: header + buildLyricsDisplay(entries, initialMs) + footer,
       });
@@ -172,7 +172,8 @@ module.exports = {
             return;
           }
 
-          const currentMs = q.node.streamTime || 0;
+          // Advance by 5s to compensate connection delay so lyrics show early
+          const currentMs = Math.max(0, (q.node.streamTime || 0) - 5000);
           const display = buildLyricsDisplay(session.entries, currentMs);
 
           // Find current index to avoid unnecessary edits
