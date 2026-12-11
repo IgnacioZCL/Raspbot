@@ -35,7 +35,6 @@ async function searchSyncedLyrics(artist, title) {
 function parseLRC(lrcText) {
   const lines = lrcText.split('\n');
   const entries = [];
-  // Match [mm:ss.xx] or [mm:ss.xxx] — xx can be 2 or 3 digits
   const timeRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
 
   for (const line of lines) {
@@ -45,7 +44,6 @@ function parseLRC(lrcText) {
       const seconds = parseInt(match[2], 10);
       const fracStr = match[3];
       const frac = parseInt(fracStr, 10);
-      // If 2 digits it's hundredths (centiseconds), if 3 it's milliseconds
       const ms = fracStr.length === 2 ? frac * 10 : frac;
       const time = minutes * 60 * 1000 + seconds * 1000 + ms;
       const text = match[4].trim();
@@ -68,7 +66,6 @@ function formatTime(ms) {
 function buildLyricsDisplay(entries, currentMs) {
   if (!entries || entries.length === 0) return '🎵 *Waiting for lyrics...*';
 
-  // Find current line index
   let idx = 0;
   for (let i = 0; i < entries.length; i++) {
     if (entries[i].time <= currentMs) {
@@ -78,7 +75,7 @@ function buildLyricsDisplay(entries, currentMs) {
     }
   }
 
-  const context = 3; // lines before and after
+  const context = 3;
   const start = Math.max(0, idx - context);
   const end = Math.min(entries.length, idx + context + 1);
 
@@ -98,6 +95,11 @@ function buildLyricsDisplay(entries, currentMs) {
   return lines.join('\n');
 }
 
+function buildFooter(offsetMs) {
+  const offsetStr = offsetMs !== 0 ? ` (offset: ${offsetMs > 0 ? '+' : ''}${offsetMs}ms)` : '';
+  return `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.${offsetStr}\n\n💡 Tip: \`!sl 5000\` = lyrics show **5s earlier** (ahead). \`!sl -3000\` = lyrics show **3s later** (behind).`;
+}
+
 function stopSession(player, guildId) {
   const session = player.activeLyrics.get(guildId);
   if (session) {
@@ -111,7 +113,8 @@ module.exports = {
   description: 'Show synced lyrics for the current song (experimental)',
   aliases: ['sl'],
   async execute(message, args, player) {
-    const queue = player.nodes.get(message.guild.id);
+    const guildId = message.guild.id;
+    const queue = player.nodes.get(guildId);
     if (!queue || !queue.isPlaying()) {
       return message.reply('❌ Nothing is playing right now.');
     }
@@ -121,8 +124,42 @@ module.exports = {
     const rawTitle = track.title || 'Unknown Title';
     const title = cleanTitle(rawTitle);
 
+    const rawArg = args[0];
+
+    // Fine-tune offset on the fly if a session is already active
+    if (rawArg && /^[+-]\d+$/.test(rawArg)) {
+      const session = player.activeLyrics.get(guildId);
+      if (session) {
+        const delta = parseInt(rawArg, 10);
+        session.offsetMs += delta;
+        player.guildLyricsOffsets.set(guildId, session.offsetMs);
+
+        // Force immediate refresh
+        const q = player.nodes.get(guildId);
+        if (q && q.isPlaying()) {
+          const currentMs = Math.max(0, (q.node.streamTime || 0) + session.offsetMs);
+          let idx = 0;
+          for (let i = 0; i < session.entries.length; i++) {
+            if (session.entries[i].time <= currentMs) idx = i;
+            else break;
+          }
+          session.lastIndex = idx;
+          const display = buildLyricsDisplay(session.entries, currentMs);
+          const footer = buildFooter(session.offsetMs);
+          const channel = await message.client.channels.fetch(session.channelId);
+          const msg = await channel.messages.fetch(session.messageId);
+          await msg.edit({ content: session.header + display + footer });
+        }
+
+        const direction = delta > 0 ? 'adelantó' : 'retrasó';
+        return message.reply(`🎤 Lyrics ${direction} ${Math.abs(delta)}ms. Offset actual: **${session.offsetMs}ms**. La próxima vez usa \`!sl\` para usar este valor.`);
+      } else {
+        return message.reply('❌ No hay letras activas para ajustar. Usa `!sl` primero.');
+      }
+    }
+
     // Stop any existing session for this guild
-    stopSession(player, message.guild.id);
+    stopSession(player, guildId);
 
     const searchingMsg = await message.channel.send(
       `🔎 Searching synced lyrics for **${artist} — ${title}**...`
@@ -140,10 +177,20 @@ module.exports = {
       }
 
       const header = `🎤 **${result.artistName} — ${result.trackName}**\n`;
-      const footer = `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.`;
 
-      // Send initial display (advance by 5s to compensate connection delay)
-      const initialMs = Math.max(0, (queue.node.streamTime || 0) - 5000);
+      // Determine offset: from arg, saved preference, or 0
+      let offsetMs = 0;
+      if (rawArg !== undefined) {
+        const parsed = parseInt(rawArg, 10);
+        if (!isNaN(parsed)) offsetMs = parsed;
+      } else {
+        offsetMs = player.guildLyricsOffsets.get(guildId) || 0;
+      }
+      // Save this as the guild's preference
+      player.guildLyricsOffsets.set(guildId, offsetMs);
+
+      const initialMs = Math.max(0, (queue.node.streamTime || 0) + offsetMs);
+      const footer = buildFooter(offsetMs);
       await searchingMsg.edit({
         content: header + buildLyricsDisplay(entries, initialMs) + footer,
       });
@@ -155,29 +202,28 @@ module.exports = {
         trackTitle: track.title,
         entries,
         lastIndex: -1,
+        offsetMs,
+        header,
       };
 
-      // Update interval every 1.5s
+      // Update interval every 800ms
       session.interval = setInterval(async () => {
         try {
-          const q = player.nodes.get(message.guild.id);
+          const q = player.nodes.get(guildId);
           if (!q || !q.isPlaying()) {
-            stopSession(player, message.guild.id);
+            stopSession(player, guildId);
             return;
           }
 
           // If track changed, stop
           if (q.currentTrack && q.currentTrack.title !== session.trackTitle) {
-            stopSession(player, message.guild.id);
+            stopSession(player, guildId);
             return;
           }
 
-          // Advance by 5s to compensate connection delay so lyrics show early
-          const currentMs = Math.max(0, (q.node.streamTime || 0) - 5000);
-
+          const currentMs = Math.max(0, (q.node.streamTime || 0) + session.offsetMs);
           const display = buildLyricsDisplay(session.entries, currentMs);
 
-          // Find current index to avoid unnecessary edits
           let idx = 0;
           for (let i = 0; i < session.entries.length; i++) {
             if (session.entries[i].time <= currentMs) {
@@ -191,18 +237,18 @@ module.exports = {
             session.lastIndex = idx;
             const channel = await message.client.channels.fetch(session.channelId);
             const msg = await channel.messages.fetch(session.messageId);
+            const liveFooter = buildFooter(session.offsetMs);
             await msg.edit({
-              content: header + display + footer,
+              content: session.header + display + liveFooter,
             });
           }
         } catch (err) {
-          // Message probably deleted or channel inaccessible
           console.error('Synced lyrics update error:', err);
-          stopSession(player, message.guild.id);
+          stopSession(player, guildId);
         }
-      }, 1500);
+      }, 800);
 
-      player.activeLyrics.set(message.guild.id, session);
+      player.activeLyrics.set(guildId, session);
     } catch (error) {
       console.error('Error fetching synced lyrics:', error);
       return searchingMsg.edit(`❌ Error fetching synced lyrics: ${error.message}`);

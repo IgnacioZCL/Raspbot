@@ -79,6 +79,9 @@ player.lastQueries = new Map();
 // Track active synced lyrics sessions per guild
 player.activeLyrics = new Map();
 
+// Saved lyrics offset per guild (persists across sessions)
+player.guildLyricsOffsets = new Map();
+
 const youtubeCookies = loadYouTubeCookies();
 const youtubeExtractorOptions = youtubeCookies
   ? { cookie: youtubeCookies }
