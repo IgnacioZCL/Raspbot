@@ -143,7 +143,7 @@ module.exports = {
       const footer = `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.`;
 
       // Send initial display (advance by 5s to compensate connection delay)
-      const initialMs = Math.max(0, (queue.node.streamTime || 0) - 5000);
+      const initialMs = Math.max(0, (queue.node.streamTime || 0) + 5000);
       await searchingMsg.edit({
         content: header + buildLyricsDisplay(entries, initialMs) + footer,
       });
