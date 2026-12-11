@@ -1,5 +1,7 @@
 const LRCLIB_API = 'https://lrclib.net/api';
 
+const timingCompensation = () => Math.max(0, (q.node.streamTime || 0) + 5000);
+
 function cleanTitle(title) {
   return title
     .replace(/\(official\s*(music)?\s*video\)/gi, '')
@@ -77,8 +79,6 @@ function buildLyricsDisplay(entries, currentMs) {
       break;
     }
   }
-
-  const timingCompensation = () => Math.max(0, (q.node.streamTime || 0) + 5000);
 
   const context = 3; // lines before and after
   const start = Math.max(0, idx - context);
