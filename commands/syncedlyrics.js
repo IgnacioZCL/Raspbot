@@ -1,7 +1,5 @@
 const LRCLIB_API = 'https://lrclib.net/api';
 
-const timingCompensation = () => Math.max(0, (q.node.streamTime || 0) + 5000);
-
 function cleanTitle(title) {
   return title
     .replace(/\(official\s*(music)?\s*video\)/gi, '')
@@ -143,6 +141,8 @@ module.exports = {
 
       const header = `🎤 **${result.artistName} — ${result.trackName}**\n`;
       const footer = `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.`;
+      const timingCompensation = () => Math.max(0, (q.node.streamTime || 0) + 5000);
+
 
       // Send initial display (advance by 5s to compensate connection delay)
       const initialMs = timingCompensation();
