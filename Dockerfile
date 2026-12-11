@@ -30,6 +30,10 @@ COPY . .
 # and we don't want platform-specific lockfiles to confuse future builds.
 RUN rm -f package-lock.json
 
+# Patch youtubei.js v18.3.0 to handle DecoratedAvatarView (YouTube API change).
+# This is a temporary workaround until youtubei.js publishes a new version.
+RUN node scripts/patch-youtubei.js
+
 # Run as the non-root user.
 USER raspbot
 
