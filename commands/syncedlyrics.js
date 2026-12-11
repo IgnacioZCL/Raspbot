@@ -78,6 +78,8 @@ function buildLyricsDisplay(entries, currentMs) {
     }
   }
 
+  const timingCompensation = () => Math.max(0, (q.node.streamTime || 0) + 5000);
+
   const context = 3; // lines before and after
   const start = Math.max(0, idx - context);
   const end = Math.min(entries.length, idx + context + 1);
@@ -143,7 +145,7 @@ module.exports = {
       const footer = `\n\n⏱️ Use \`!stopsl\` to stop the synced lyrics.`;
 
       // Send initial display (advance by 5s to compensate connection delay)
-      const initialMs = Math.max(0, (queue.node.streamTime || 0) + 5000);
+      const initialMs = timingCompensation();
       await searchingMsg.edit({
         content: header + buildLyricsDisplay(entries, initialMs) + footer,
       });
@@ -173,7 +175,8 @@ module.exports = {
           }
 
           // Advance by 5s to compensate connection delay so lyrics show early
-          const currentMs = Math.max(0, (q.node.streamTime || 0) - 5000);
+          const currentMs = timingCompensation();
+          
           const display = buildLyricsDisplay(session.entries, currentMs);
 
           // Find current index to avoid unnecessary edits
