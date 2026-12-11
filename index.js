@@ -76,6 +76,9 @@ const player = new Player(client, {
 // Remember the last played query per guild for the !again command
 player.lastQueries = new Map();
 
+// Track active synced lyrics sessions per guild
+player.activeLyrics = new Map();
+
 const youtubeCookies = loadYouTubeCookies();
 const youtubeExtractorOptions = youtubeCookies
   ? { cookie: youtubeCookies }
@@ -110,6 +113,14 @@ player.extractors
 
 player.events.on("playerStart", (queue, track) => {
   queue.metadata.channel.send(`▶️ Now playing: **${track.title}**`);
+
+  // Clean up any active synced lyrics session for this guild
+  const guildId = queue.guild?.id || queue.metadata?.channel?.guildId;
+  if (guildId && player.activeLyrics.has(guildId)) {
+    const session = player.activeLyrics.get(guildId);
+    clearInterval(session.interval);
+    player.activeLyrics.delete(guildId);
+  }
 });
 
 player.events.on("playerError", (queue, error) => {
