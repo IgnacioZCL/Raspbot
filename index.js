@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits, Collection } = require("discord.js");
 const { Player } = require("discord-player");
-const { YoutubeExtractor } = require("discord-player-youtube");
+const { YoutubeiExtractor } = require("discord-player-youtubei");
 const { SpotifyExtractor } = require("discord-player-spotify");
 const fs = require("fs");
 const path = require("path");
@@ -35,11 +35,10 @@ if (!DISCORD_TOKEN) {
 }
 
 function loadYouTubeCookies() {
-  // If you ever need YouTube cookies, put them in a file named yt-cookies.txt
-  // in the project root (gitignored) or set the YOUTUBE_COOKIES env variable.
-  // Do NOT paste cookies into source code.
-  if (process.env.YOUTUBE_COOKIES) {
-    return process.env.YOUTUBE_COOKIES;
+  // Support both YOUTUBE_COOKIES (our custom name) and YOUTUBE_COOKIE (discord-player-youtube default).
+  const envCookie = process.env.YOUTUBE_COOKIES || process.env.YOUTUBE_COOKIE;
+  if (envCookie) {
+    return envCookie;
   }
   const cookiePath = path.join(__dirname, "yt-cookies.txt");
   if (fs.existsSync(cookiePath)) {
@@ -83,12 +82,21 @@ player.activeLyrics = new Map();
 player.guildLyricsOffsets = new Map();
 
 const youtubeCookies = loadYouTubeCookies();
+if (youtubeCookies) {
+  console.log("[YouTube] Cookies loaded for YouTube extractor.");
+} else {
+  console.warn(
+    "[YouTube] WARNING: No YouTube cookies found. " +
+      "Set YOUTUBE_COOKIES (or YOUTUBE_COOKIE) env var, or create yt-cookies.txt. " +
+      "Streaming from YouTube usually fails without cookies on server IPs."
+  );
+}
 const youtubeExtractorOptions = youtubeCookies
   ? { cookie: youtubeCookies }
   : {};
 
 player.extractors
-  .register(YoutubeExtractor, youtubeExtractorOptions)
+  .register(YoutubeiExtractor, youtubeExtractorOptions)
   .catch((err) => {
     console.error("Failed to register YouTube extractor:", err);
   });

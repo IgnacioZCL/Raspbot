@@ -104,19 +104,30 @@ module.exports = {
 
     const track = result.tracks[0];
 
-    await player.play(channel, result, {
-      nodeOptions: {
-        metadata: {
-          channel: message.channel,
-          author: message.author,
+    try {
+      await player.play(channel, result, {
+        nodeOptions: {
+          metadata: {
+            channel: message.channel,
+            author: message.author,
+          },
+          volume: 80,
+          leaveOnEmpty: true,
+          leaveOnEmptyCooldown: 300000,
+          leaveOnEnd: true,
+          leaveOnEndCooldown: 300000,
         },
-        volume: 80,
-        leaveOnEmpty: true,
-        leaveOnEmptyCooldown: 300000,
-        leaveOnEnd: true,
-        leaveOnEndCooldown: 300000,
-      },
-    });
+      });
+    } catch (playError) {
+      if (playError.code === 'ERR_NO_RESULT') {
+        console.error('[play] ERR_NO_RESULT - likely missing or invalid YouTube cookies.', playError);
+        return message.reply(
+          `❌ Could not extract stream for **${track.title}**.\n` +
+            `YouTube is blocking this server. Make sure \`YOUTUBE_COOKIES\` is set with valid cookies.`
+        );
+      }
+      throw playError;
+    }
 
     const queue = player.nodes.get(message.guild.id);
     const isFirst = queue && queue.tracks.length === 0 && queue.currentTrack === track;
