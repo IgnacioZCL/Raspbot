@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits, Collection } = require("discord.js");
 const { Player } = require("discord-player");
-const { YoutubeiExtractor } = require("discord-player-youtubei");
+const { DistubeYoutubeExtractor } = require("./extractors/distube-youtube");
 const { SpotifyExtractor } = require("discord-player-spotify");
 const fs = require("fs");
 const path = require("path");
@@ -96,7 +96,7 @@ const youtubeExtractorOptions = youtubeCookies
   : {};
 
 player.extractors
-  .register(YoutubeiExtractor, youtubeExtractorOptions)
+  .register(DistubeYoutubeExtractor, youtubeExtractorOptions)
   .catch((err) => {
     console.error("Failed to register YouTube extractor:", err);
   });

@@ -1,14 +1,17 @@
 FROM node:20-bookworm-slim
 
-# Install ffmpeg and build tools for native Node modules.
+# Install ffmpeg, build tools for native Node modules, and yt-dlp.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ffmpeg \
         python3 \
         make \
         g++ \
-        ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
+        ca-certificates \
+        wget \
+        && wget -qO /usr/local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+        && chmod +x /usr/local/bin/yt-dlp \
+        && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -29,10 +32,6 @@ COPY . .
 # Remove package-lock.json if it was copied, since npm install regenerated it
 # and we don't want platform-specific lockfiles to confuse future builds.
 RUN rm -f package-lock.json
-
-# Patch youtubei.js v18.3.0 to handle DecoratedAvatarView (YouTube API change).
-# This is a temporary workaround until youtubei.js publishes a new version.
-RUN node scripts/patch-youtubei.js
 
 # Run as the non-root user.
 USER raspbot
